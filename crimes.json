@@ -1468,6 +1468,32 @@
             "End Date": "03/30/2023",
             "End Time": "23:00",
             "Campus": "MAIN CAMPUS"
+        },
+        {
+            "Disposition": "OPEN",
+            "Case #": "2023-1008",
+            "Report Date": "04/01/23",
+            "Report Time": "06:42",
+            "Crime": "BURGLARY OF DWELLING,PETIT THEFT",
+            "Start Date": "03/30/23",
+            "Start Time": "17:00",
+            "Location": "12203 Kings Knight Way",
+            "End Date": "03/30/2023",
+            "End Time": "23:00",
+            "Campus": "MAIN CAMPUS"
+        },
+        {
+            "Disposition": "ARREST - ADULT",
+            "Case #": "2023-1021",
+            "Report Date": "04/02/23",
+            "Report Time": "17:35",
+            "Crime": "RESISTING OFFICER WITHOUT VIOLENCE,TRESPASS ON PROPERTY AFTER WARNING",
+            "Start Date": "04/02/23",
+            "Start Time": "04:12",
+            "Location": "12795 Aquarius Agora Dr",
+            "End Date": "04/02/2023",
+            "End Time": "04:12",
+            "Campus": "UNSPECIFIED CAMPUS"
         }
     ]
 }
