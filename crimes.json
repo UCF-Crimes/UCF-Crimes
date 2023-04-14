@@ -254,7 +254,7 @@
     "2023-0640": {
         "Disposition": "ARREST - ADULT",
         "Report Date/Time": "02/23/23 15:29",
-        "Crime": "FRAUD",
+        "Crime": "FRAUD, FLORIDA COMMUNICATIONS FRAUD",
         "Start Date/Time": "07/23/22 06:00",
         "Location": "12715 PEGASUS DR",
         "End Date/Time": "02/02/2023 06:00",
@@ -902,7 +902,7 @@
     "2023-0994": {
         "Disposition": "ARREST - ADULT",
         "Report Date/Time": "03/30/23 18:00",
-        "Crime": "STALKING;DATING VIOLENCE",
+        "Crime": "STALKING",
         "Start Date/Time": "10/19/22 12:00",
         "Location": "12701 SCHOLARSHIP DR",
         "End Date/Time": "03/29/2023 23:00",
@@ -974,7 +974,7 @@
     "2023-1020": {
         "Disposition": "ARREST - ADULT",
         "Report Date/Time": "04/03/23 03:28",
-        "Crime": "DL SUSPENDED FOR FINANCIAL RESPONSIBILITY",
+        "Crime": "TRAFFIC ARREST",
         "Start Date/Time": "04/01/23 23:06",
         "Location": "AMELIA ST & HUGHEY AVE",
         "End Date/Time": "04/01/2023 23:44",
@@ -1001,7 +1001,7 @@
     "2023-1038": {
         "Disposition": "OPEN",
         "Report Date/Time": "04/03/23 16:24",
-        "Crime": "PETIT THEFT; VEHICLE BURGLARY",
+        "Crime": "PETIT THEFT; BURGLARY TO AUTO",
         "Start Date/Time": "03/31/23 12:30",
         "Location": "12638 GEMINI BLVD NORTH",
         "End Date/Time": "04/01/2023 13:00",
@@ -1019,20 +1019,20 @@
     "2023-1052": {
         "Disposition": "OPEN",
         "Report Date/Time": "04/04/23 11:36",
-        "Crime": "BURGLARY OF CONVEYANCE,GRAND THEFT 3RD DEGREE-MOTOR VEHICLE,PETIT THEFT",
+        "Crime": "MTV THEFT; PETIT THEFT;VEHICLE BURGLARY",
         "Start Date/Time": "04/03/23 21:30",
         "Location": "4304 GREEK PARK DR",
         "End Date/Time": "04/04/2023 10:10",
-        "Campus": "MAIN CAMPUS"
+        "Campus": "FLORIDA SOLAR ENERGY CENTER"
     },
     "2023-1055": {
         "Disposition": "OPEN",
         "Report Date/Time": "04/04/23 13:08",
-        "Crime": "FRAUD-MORE THAN 200 DOLLARS IN 12 MONTHS",
+        "Crime": "FRAUD",
         "Start Date/Time": "04/03/23 11:16",
         "Location": "14552 LAKE PRICE DR",
         "End Date/Time": "04/04/2023 12:19",
-        "Campus": "UNSPECIFIED CAMPUS"
+        "Campus": "MAIN CAMPUS"
     },
     "2023-1061": {
         "Disposition": "CLOSED",
@@ -1073,7 +1073,7 @@
     "2023-1076": {
         "Disposition": "ARREST - ADULT",
         "Report Date/Time": "04/06/23 08:43",
-        "Crime": "FAILURE OF DEFENDANT TO APPEAR",
+        "Crime": "WARRANT ARREST",
         "Start Date/Time": "04/06/23 05:16",
         "Location": "323 PARRAMORE AVE NORTH",
         "End Date/Time": "04/06/2023 05:21",
@@ -1082,7 +1082,7 @@
     "2023-1083": {
         "Disposition": "OPEN",
         "Report Date/Time": "04/06/23 17:24",
-        "Crime": "SCHEME TO DEFRAUD (>$300) BY COMMUNICATION",
+        "Crime": "FRAUD",
         "Start Date/Time": "04/03/23 10:35",
         "Location": "12275 KNIGHTS KROSSING CIR",
         "End Date/Time": "04/03/2023 16:48",
@@ -1098,7 +1098,7 @@
         "Campus": "UCF DOWNTOWN"
     },
     "2023-1103": {
-        "Disposition": "EXC CLR - ADULT",
+        "Disposition": "CLOSED",
         "Report Date/Time": "04/08/23 16:31",
         "Crime": "PETIT THEFT,CRIMINAL MISCHIEF (<=$200)",
         "Start Date/Time": "04/07/23 15:00",
@@ -1109,7 +1109,7 @@
     "2023-1106": {
         "Disposition": "CLOSED",
         "Report Date/Time": "04/08/23 23:11",
-        "Crime": "POSSESSION OF CANNABIS < 20 GRAMS,POSSESSION OF DRUG PARAPHERNALIA",
+        "Crime": "DRUG LAW VIOLATION",
         "Start Date/Time": "04/08/23 23:11",
         "Location": "398 AMELIA ST WEST",
         "End Date/Time": "04/08/2023 23:11",
@@ -1136,7 +1136,7 @@
     "2023-1102": {
         "Disposition": "CLOSED",
         "Report Date/Time": "04/07/23 23:48",
-        "Crime": "POSSESSION OF CANNABIS > 20 GRAMS",
+        "Crime": "DRUG LAW VIOLATION",
         "Start Date/Time": "04/07/23 22:52",
         "Location": "PARRAMORE AVE",
         "End Date/Time": "04/07/2023 22:52",
@@ -1145,9 +1145,9 @@
     "2023-1112": {
         "Disposition": "ARREST - ADULT",
         "Report Date/Time": "04/09/23 02:12",
-        "Crime": "TRESPASS ON PROPERTY AFTER WARNING",
+        "Crime": "TRESPASS ON PROPERTY AFTER WARNING,POSSESSION OF CANNABIS < 20 GRAMS",
         "Start Date/Time": "04/09/23 23:05",
-        "Location": "4000 CENTRAL FLORIDA BLVD",
+        "Location": "12795 AQUARIUS AGORA DR",
         "End Date/Time": "04/10/2023 02:13",
         "Campus": "MAIN CAMPUS"
     },
@@ -1167,6 +1167,51 @@
         "Start Date/Time": "11/19/23 18:00",
         "Location": "4032 LIBRA DR",
         "End Date/Time": "11/19/2023 23:59",
+        "Campus": "MAIN CAMPUS"
+    },
+    "2023-1044": {
+        "Disposition": "UNFOUNDED",
+        "Report Date/Time": "04/03/23 20:00",
+        "Crime": "PETIT THEFT",
+        "Start Date/Time": "03/29/23 19:12",
+        "Location": "3820 LIBRA DR",
+        "End Date/Time": "04/03/2023 17:45",
+        "Campus": "MAIN CAMPUS"
+    },
+    "2023-1134": {
+        "Disposition": "ARREST - ADULT",
+        "Report Date/Time": "04/12/23 03:25",
+        "Crime": "DUI",
+        "Start Date/Time": "04/12/23 03:25",
+        "Location": "UNIVERSITY BLVD",
+        "End Date/Time": "04/12/2023 03:25",
+        "Campus": "MAIN CAMPUS"
+    },
+    "2023-1139": {
+        "Disposition": "OPEN",
+        "Report Date/Time": "04/12/23 15:55",
+        "Crime": "FRAUD. USE OF PERSONAL IDENT. INFORMATION",
+        "Start Date/Time": "04/11/23 13:00",
+        "Location": "12124 KNIGHTS KROSSING CIR",
+        "End Date/Time": "04/11/2023 13:30",
+        "Campus": "MAIN CAMPUS"
+    },
+    "2023-1141": {
+        "Disposition": "ARREST - ADULT",
+        "Report Date/Time": "04/12/23 23:13",
+        "Crime": "DWLSR REVOCATION EQUIV STATUS 3RD SUB VIOL",
+        "Start Date/Time": "04/12/23 23:13",
+        "Location": "PARRAMORE AVE",
+        "End Date/Time": "04/12/2023 23:13",
+        "Campus": "UCF DOWNTOWN"
+    },
+    "2023-1149": {
+        "Disposition": "ARREST - ADULT",
+        "Report Date/Time": "04/13/23 13:00",
+        "Crime": "NO MOTOR VEHICLE REGISTRATION,ATTACH TAG/LIC PLATE TO UNASSIGNED VEHICLE",
+        "Start Date/Time": "04/13/23 08:51",
+        "Location": "GEMINI BLVD & ALAFAYA TRAIL",
+        "End Date/Time": "04/13/2023 08:51",
         "Campus": "MAIN CAMPUS"
     }
 }
