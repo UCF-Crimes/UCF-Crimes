@@ -477,11 +477,19 @@ def get_place_name(lat: float, lng: float, GMAPS_API_KEY: str, radius: int=100) 
     of address coordinates; finds closest that is not a road or transit station.
     '''
     
-    url = f'https://maps.googleapis.com/maps/api/place/nearbysearch/json?location={lat},{lng}&radius={radius}&key={GMAPS_API_KEY}'
+    url = 'https://maps.googleapis.com/maps/api/place/nearbysearch/json'
+    params = {'location': f'{lat},{lng}', 'radius': radius, 'key': GMAPS_API_KEY}
 
-    r = requests.get(url)
-    # print(r.text)
-    json_r = json.loads(r.text)
+    try:
+        r = requests.get(url, params=params, timeout=30)
+        json_r = r.json()
+    except (requests.exceptions.RequestException, ValueError) as error:
+        # Request exception messages can include the URL and API key.
+        print(f"Places lookup failed at {lat},{lng}: {type(error).__name__}")
+        return None
+    if json_r.get('status') not in ('OK', 'ZERO_RESULTS'):
+        print(f"Places lookup failed at {lat},{lng}: {json_r.get('status')}")
+        return None
 
     places_dict = {}
 
