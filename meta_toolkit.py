@@ -1,55 +1,71 @@
+"""Publish report photos to Facebook and Instagram via the Graph API."""
+
+import os
+import time
+
 import requests
-import json
-import urllib
 
-def post_fb(page_id, file_path, message, access_token):
-    """Posts to Facebook with Image"""
-    import os
-    file_name = os.path.basename(file_path) 
-    files= {'image':(file_name, open(file_path, 'rb'), "multipart/form-data")}
-    url = f"https://graph.facebook.com/{page_id}/photos?message={message}&access_token={access_token}"
-    resp = requests.post(url, files=files)
-    resp.raise_for_status()
-    print("Facebook Post Response: ", resp.json())
-    return resp.json()
+GRAPH_URL = "https://graph.facebook.com"
+MAX_ATTEMPTS = 5
+REQUEST_TIMEOUT = 30
+RETRY_DELAY = 5
 
-def get_fb_post_image_link(post_id, access_token):
-    """Returns Highest Resolution image link of a Facebook Post by FBID"""
-    url = f"https://graph.facebook.com/{post_id}?fields=images&access_token={access_token}"
-    resp = requests.get(url)
-    resp.raise_for_status()
-    image_url = resp.json()['images'][0]['source']
-    print("Highest Resoulution Image URL for FBID", post_id, "is", image_url)
-    return image_url
 
-def post_to_instagram(ig_user_id, access_token, image_url, caption):
-    """Posts to Instagram"""
-    post_url = f'https://graph.facebook.com/v13.0/{ig_user_id}/media'
-    payload = {
-    'caption': caption,
-    'access_token': access_token,
-    'image_url': image_url
-    }
-    resp = requests.post(post_url, data=payload)
-    resp.raise_for_status()
-    print("IG Media Response:", resp.json())
-    result = json.loads(resp.text)
-    if 'id' in result:
-        creation_id = result['id']
-        second_url = f'https://graph.facebook.com/v13.0/{ig_user_id}/media_publish'
-        second_payload = {
-        'creation_id': creation_id,
-        'access_token':access_token
-        }
-        resp = requests.post(second_url, data=second_payload)
-        resp.raise_for_status()
-        print('Posted to Instagram', caption, "IG response:", resp.json())
-    else:
-        print('Could not post to Instagram: ', resp.json())
-        
+class MetaError(Exception):
+    """Graph API error. The message never contains the access token."""
+
+
+def _request_json(method, url, data=None, params=None, image_path=None):
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        try:
+            if image_path is not None:
+                with open(image_path, "rb") as photo:
+                    files = {"image": (os.path.basename(image_path), photo, "image/png")}
+                    resp = requests.request(method, url, data=data, params=params,
+                                            files=files, timeout=REQUEST_TIMEOUT)
+            else:
+                resp = requests.request(method, url, data=data, params=params,
+                                        timeout=REQUEST_TIMEOUT)
+        except requests.RequestException as err:
+            # Only GETs are safe to repeat when we don't know whether the request landed.
+            if method != "GET" or attempt == MAX_ATTEMPTS:
+                raise MetaError(f"{method} {url.split('?')[0]} failed: {type(err).__name__}") from None
+            time.sleep(RETRY_DELAY)
+            continue
+
+        if resp.ok:
+            return resp.json()
+
+        try:
+            detail = resp.json().get("error", {}).get("message", resp.text)
+        except ValueError:
+            detail = resp.text
+        retryable = resp.status_code == 429 or (method == "GET" and resp.status_code >= 500)
+        if not retryable or attempt == MAX_ATTEMPTS:
+            raise MetaError(f"{method} {url.split('?')[0]} -> {resp.status_code}: {detail}")
+        time.sleep(RETRY_DELAY)
+
+
 def post_to_meta_both(fb_page_id, ig_user_id, file_path, message, access_token):
-    """Posts to Facebook and Instagram"""
-    enc_message = urllib.parse.quote(message, safe='')
-    post_info = post_fb(fb_page_id, file_path, enc_message, access_token)
-    fb_image_link = get_fb_post_image_link(post_info['id'], access_token)
-    post_to_instagram(ig_user_id, access_token, fb_image_link, message)
+    """Upload the photo to Facebook, then publish the same image on Instagram."""
+    fb_photo = _request_json(
+        "POST", f"{GRAPH_URL}/{fb_page_id}/photos",
+        data={"message": message, "access_token": access_token},
+        image_path=file_path,
+    )
+    print("Posted to Facebook:", fb_photo.get("id"))
+
+    details = _request_json(
+        "GET", f"{GRAPH_URL}/{fb_photo['id']}",
+        params={"fields": "images", "access_token": access_token},
+    )
+    container = _request_json(
+        "POST", f"{GRAPH_URL}/{ig_user_id}/media",
+        data={"caption": message, "image_url": details["images"][0]["source"],
+              "access_token": access_token},
+    )
+    published = _request_json(
+        "POST", f"{GRAPH_URL}/{ig_user_id}/media_publish",
+        data={"creation_id": container["id"], "access_token": access_token},
+    )
+    print("Posted to Instagram:", published.get("id"))
