@@ -147,9 +147,19 @@ class UCFCrimeLogLoader:
                                 f"VALUES ('{case_id}', '{crime[columns['disposition']]}', '{title}', '{crime[columns['campus']]}', '{address}', " \
                                 f"'{place}'{lat_lng_insert}, '{report_dt}', '{start_dt}', '{end_dt}')"
                     else:
+                        # If geocoding failed when this crime was first inserted (e.g. a request timeout),
+                        # its lat/lng are NULL. Try again so the row doesn't stay without a location.
+                        existing = result.mappings().first()
+                        lat_lng_update = ""
+                        if existing is not None and (existing['lat'] is None or existing['lng'] is None):
+                            lat, lng = utils.google_geocoder(f"{crime[columns['address']]}, ORLANDO, FL", self.GMAPS_API_KEY)
+                            if lat and lng:
+                                print(f"Backfilled coordinates for {case_id}.")
+                                lat_lng_update = f", lat = {lat}, lng = {lng}"
+
                         query = f"UPDATE crimes SET report_dt = '{report_dt}', title = '{title}', " \
                                 f"start_dt = '{start_dt}', end_dt = '{end_dt}', address = '{address}', " \
-                                f"disposition = '{crime[columns['disposition']]}', campus = '{crime[columns['campus']]}' WHERE case_id = '{case_id}'"
+                                f"disposition = '{crime[columns['disposition']]}', campus = '{crime[columns['campus']]}'{lat_lng_update} WHERE case_id = '{case_id}'"
 
                     connection.execute(text(query))
                     connection.commit()

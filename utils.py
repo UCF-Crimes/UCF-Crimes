@@ -432,27 +432,47 @@ def google_geocoder(address: str, google_maps_api_key: str) -> tuple[float, floa
         if phrase in address:
             return KEY_PHRASES[phrase]
 
-    try:
-        result = requests.get(endpoint, params=params, timeout=30)
-        if result.status_code not in range(200, 299):
-            print(f"Geocoding failed for {address!r}: HTTP {result.status_code}")
-            return None, None
+    # Timeouts, dropped connections, 5xx responses and Google's UNKNOWN_ERROR status are usually
+    # transient, so they are retried with a short backoff before giving up.
+    attempts = 3
+    for attempt in range(1, attempts + 1):
+        retry_in = 2 * attempt if attempt < attempts else None
+        try:
+            result = requests.get(endpoint, params=params, timeout=30)
+            if result.status_code >= 500 and retry_in:
+                print(f"Geocoding for {address!r} got HTTP {result.status_code}; retrying in {retry_in}s.")
+                time.sleep(retry_in)
+                continue
+            if result.status_code not in range(200, 299):
+                print(f"Geocoding failed for {address!r}: HTTP {result.status_code}")
+                return None, None
 
-        data = result.json()
-        if not isinstance(data, dict):
-            raise ValueError("Expected a JSON object")
-        if data.get('status') != 'OK':
-            print(f"Geocoding failed for {address!r}: "
-                  f"{data.get('status')} - {data.get('error_message', 'No error message provided')}")
-            return None, None
+            data = result.json()
+            if not isinstance(data, dict):
+                raise ValueError("Expected a JSON object")
+            if data.get('status') == 'UNKNOWN_ERROR' and retry_in:
+                print(f"Geocoding for {address!r} got UNKNOWN_ERROR; retrying in {retry_in}s.")
+                time.sleep(retry_in)
+                continue
+            if data.get('status') != 'OK':
+                print(f"Geocoding failed for {address!r}: "
+                      f"{data.get('status')} - {data.get('error_message', 'No error message provided')}")
+                return None, None
 
-        location = data['results'][0]['geometry']['location']
-        return round(location['lat'], 7), round(location['lng'], 7)
-    except requests.exceptions.RequestException as error:
-        # Request exception messages can include the URL and API key.
-        print(f"Geocoding request failed for {address!r}: {type(error).__name__}")
-    except (IndexError, KeyError, TypeError, ValueError) as error:
-        print(f"Invalid geocoding response for {address!r}: {error}")
+            location = data['results'][0]['geometry']['location']
+            return round(location['lat'], 7), round(location['lng'], 7)
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as error:
+            # Request exception messages can include the URL and API key, so only the type is logged.
+            if retry_in:
+                print(f"Geocoding request for {address!r} hit {type(error).__name__}; retrying in {retry_in}s.")
+                time.sleep(retry_in)
+                continue
+            print(f"Geocoding request failed for {address!r} after {attempts} attempts: {type(error).__name__}")
+        except requests.exceptions.RequestException as error:
+            print(f"Geocoding request failed for {address!r}: {type(error).__name__}")
+        except (IndexError, KeyError, TypeError, ValueError) as error:
+            print(f"Invalid geocoding response for {address!r}: {error}")
+        break
 
     return None, None
 
