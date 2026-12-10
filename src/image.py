@@ -10,15 +10,13 @@ import utils
 import staticmaps
 from PIL import Image, ImageDraw
 import pandas as pd
-import folium
-from folium.plugins import HeatMap
 from configparser import ConfigParser
 import os
-import io
 import discord
 import math
 import asyncio
 from sqlalchemy.engine.base import Engine
+from heatmap import render_heatmap
 
 # CARTO basemap key. Kept in config.ini so it stays out of source. Without it
 # CARTO still serves tiles, but stamped "API KEY REQUIRED", so warn rather than
@@ -44,11 +42,8 @@ def _warn_if_no_carto_key() -> None:
 
 CARTO_ATTRIBUTION = "Maps (C) CARTO (C) OpenStreetMap.org contributors"
 
-# CARTO hands out .../{z}/{x}/{y}.png?key=<key>, which is the form folium and
-# Leaflet want. py-staticmaps templates with string.Template instead, so it takes
-# $z/$x/$y and fills $k from its api_key argument. Same endpoint either way.
-CARTO_VOYAGER_FOLIUM_URL = "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=" + CARTO_API_KEY
-
+# CARTO hands out .../{z}/{x}/{y}.png?key=<key>. py-staticmaps templates with
+# string.Template, so it takes $z/$x/$y and fills $k from its api_key argument.
 CARTODB_VOYAGER_TILE_PROVIDER = staticmaps.TileProvider(
     "cartodb-voyager",
     url_pattern="https://basemaps.cartocdn.com/rastertiles/voyager/$z/$x/$y.png?key=$k",
@@ -107,7 +102,8 @@ def generate_image_all(crimes: pd.DataFrame) -> None:
     image.write_to_png("caseall.png")
 
 HOURLY_MAP_CENTER = (28.55, -81.39)
-HOURLY_MAP_SIZE = (1366, 768)  # pixel size folium's _to_png renders at
+HOURLY_MAP_SIZE = (1366, 768)
+HEAT_WEIGHT = 0.3  # per call/crime; with the layer's defaults, as folium's HeatMap drew it
 
 def _fits_view(points: list, center: tuple[float, float], zoom: int, margin: int = 25) -> bool:
     '''True if every (lat, lng) lands inside the rendered frame at this center/zoom (Web Mercator).'''
@@ -120,20 +116,10 @@ def _fits_view(points: list, center: tuple[float, float], zoom: int, margin: int
     return all(abs(x - cx) <= half_w and abs(y - cy) <= half_h for x, y in (to_px(lat, lng) for lat, lng, _ in points))
 
 def _render_hourly_png(heat_map_data: list, zoom: int) -> None:
+    '''Render the hourly heatmap to hourly_map.png. Blocking (downloads tiles), so run it in a thread.'''
     _warn_if_no_carto_key()
-    '''Build and screenshot the folium map. Blocking (headless browser), so run it in a thread.'''
-    # folium's built-in "CartoDB Voyager" is the unkeyed endpoint, which comes back
-    # watermarked, so use the keyed URL built above.
-    m = folium.Map(
-        location=list(HOURLY_MAP_CENTER),
-        zoom_start=zoom,
-        tiles=CARTO_VOYAGER_FOLIUM_URL,
-        attr=CARTO_ATTRIBUTION,
-    )
-    HeatMap(heat_map_data).add_to(m)
-    img_data = m._to_png(5)
-    img = Image.open(io.BytesIO(img_data))
-    img.save('hourly_map.png')
+    image = render_heatmap(heat_map_data, HOURLY_MAP_CENTER, zoom, HOURLY_MAP_SIZE, CARTODB_VOYAGER_TILE_PROVIDER)
+    image.save('hourly_map.png')
 
 async def generate_hourly_heatmap(calls: pd.DataFrame, channel: discord.TextChannel, OSM_USER_AGENT: str, OSM_REFERER: str,
                                   zoom: int, policedpt: str, engine: Engine):
@@ -148,7 +134,7 @@ async def generate_hourly_heatmap(calls: pd.DataFrame, channel: discord.TextChan
             queries = utils.format_call_location(location, policedpt)
             lat, lng = utils.geocode_cached(engine, queries, OSM_USER_AGENT, OSM_REFERER)
             if lat is not None and lng is not None:
-                points.append([lat, lng, 0.3])
+                points.append([lat, lng, HEAT_WEIGHT])
         return points
 
     heat_map_data = await asyncio.to_thread(geocode_all)
@@ -163,66 +149,29 @@ async def generate_hourly_heatmap(calls: pd.DataFrame, channel: discord.TextChan
 
     await channel.send(file=discord.File("./hourly_map.png"))
 
+CAMPUS_CENTERS = {"Main": (28.60, -81.20), "Downtown": (28.55, -81.39), "Rosen": (28.43, -81.44)}
+CAMPUS_HEATMAP_ZOOM = 14
+
+def _render_campus_png(heat_map_data: list, center: tuple[float, float]) -> None:
+    '''Render a campus heatmap to heatmap.png. Blocking (downloads tiles), so run it in a thread.'''
+    _warn_if_no_carto_key()
+    image = render_heatmap(heat_map_data, center, CAMPUS_HEATMAP_ZOOM, HOURLY_MAP_SIZE, CARTODB_VOYAGER_TILE_PROVIDER)
+    image.save('heatmap.png')
+
 async def generate_heatmap(interaction: discord.Interaction, command_arg: str, main_config: ConfigParser) -> None:
     engine = utils.setup_db(main_config)
     await interaction.response.defer()
+
+    campus = next((name for name in CAMPUS_CENTERS if command_arg.title().startswith(name)), None)
+    if campus is None:
+        return await interaction.followup.send("Please choose from one of these campuses: Main, Downtown, or Rosen.")
     await interaction.followup.send("Generating Heatmap... This May Take a Moment...")
 
     query = "SELECT lat, lng from crimes WHERE address != '4000 CENTRAL FLORIDA BLVD' AND lat IS NOT NULL AND lng IS NOT NULL;"
     crime_coords = pd.read_sql_query(query, engine)
+    heat_map_data = [[float(lat), float(lng), HEAT_WEIGHT] for lat, lng in zip(crime_coords["lat"], crime_coords["lng"])]
 
-    if command_arg.title().startswith('Main'):
-        coords = [28.60, -81.20]
-    elif command_arg.title().startswith('Downtown'):
-        coords = [28.55, -81.39]
-    elif command_arg.title().startswith('Rosen'):
-        coords = [28.43, -81.44]
-    else:
-        return await interaction.followup.send("Please choose from one of these campuses: Main, Downtown, or Rosen.")
-
-    m = folium.Map(location=coords, zoom_start=14)
-    heat_map_data = []
-
-    for _, coords in crime_coords.iterrows():
-        heat_map_data.append([float(coords["lat"]), float(coords["lng"]), 0.3])
-
-    HeatMap(heat_map_data).add_to(m)
-    img_data = m._to_png(5)
-    img = Image.open(io.BytesIO(img_data))
-    img.save('heatmap.png')
+    await asyncio.to_thread(_render_campus_png, heat_map_data, CAMPUS_CENTERS[campus])
 
     await interaction.followup.send(file=discord.File("./heatmap.png"))
-    logger.info("Sent %s campus heatmap", command_arg.title())
-
-async def generate_heatmap_csv(interaction: discord.Interaction, command_arg: str) -> None:
-    await interaction.response.defer()
-    await interaction.followup.send("Generating Heatmap... This May Take a Moment...")
-    
-    crimes = pd.read_csv('crimes.csv')
-    
-    if command_arg.title().startswith('Main'):
-        coords = [28.60, -81.20]
-    elif command_arg.title().startswith('Downtown'):
-        coords = [28.55, -81.39]
-    elif command_arg.title().startswith('Rosen'):
-        coords = [28.43, -81.44]
-    else:
-        return await interaction.followup.send("Please choose from one of these campuses: Main, Downtown, or Rosen.")
-
-    m = folium.Map(location=coords, zoom_start=15)
-    heat_map_data = []
-
-    for _, crime in crimes.iterrows():
-        if "4000 CENTRAL FLORIDA BLVD" not in crime["place"]:
-            if not math.isnan(crime["lat"]) and not math.isnan(crime["lng"]):
-                lat = float(crime["lat"])
-                lng = float(crime["lng"])
-
-                heat_map_data.append([lat, lng, 0.3])
-
-    HeatMap(heat_map_data).add_to(m)
-    img_data = m._to_png(5)
-    img = Image.open(io.BytesIO(img_data))
-    img.save('heatmap.png')
-
-    await interaction.followup.send(file=discord.File("./heatmap.png"))
+    logger.info("Sent %s campus heatmap", campus)
