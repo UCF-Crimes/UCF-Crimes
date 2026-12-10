@@ -7,12 +7,14 @@ UCF Crimes gathers data from the UCFPD daily crime log and posts information to 
 Code lives in `src/`. Run everything from the repo root, where `config.ini` (copy `config_template.ini`), `logs/` and `backups/` live:
 
 ```
-pip install -r requirements.txt
-python src/main.py            # Discord bot
-python src/orlando_orange.py  # Orlando PD / OCSO refresher
-python src/loadcrimes.py      # nightly: load the UCFPD daily crime log
-python src/notify_case.py     # nightly: post yesterday's cases to Facebook/Instagram/Telegram
+uv sync                         # install the locked dependencies into .venv
+uv run src/main.py              # Discord bot
+uv run src/orlando_orange.py    # Orlando PD / OCSO refresher
+uv run src/loadcrimes.py        # nightly: load the UCFPD daily crime log
+uv run src/notify_case.py       # nightly: post yesterday's cases to Facebook/Instagram/Telegram
 ```
+
+Dependencies are declared in `pyproject.toml` and pinned in `uv.lock` ([uv](https://docs.astral.sh/uv/)). `uv add <package>` adds one; Dependabot keeps the lock updated.
 
 ## Notes
 
