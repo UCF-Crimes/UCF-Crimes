@@ -16,6 +16,8 @@ uv run src/notify_case.py       # nightly: post yesterday's cases to Facebook/In
 
 Dependencies are declared in `pyproject.toml` and pinned in `uv.lock` ([uv](https://docs.astral.sh/uv/)). `uv add <package>` adds one; Dependabot keeps the lock updated.
 
+Tests: `uv run pytest`. On a server, `uv sync --frozen --no-dev` installs without the test tools.
+
 ## Notes
 
 - UCF Crimes is not affiliated with UCFPD

@@ -1,11 +1,11 @@
 from configparser import ConfigParser
 from meta_toolkit import post_to_meta_both, MetaError
 from datetime import date, datetime, timedelta
-import telegram_toolkit
+from telegram_client import TelegramClient
 import utils
 from image import generate_image
 import pandas as pd
-from xed import XED
+from x_client import XClient, XCredentials
 
 def notify_crime(crime, main_config):
     # Reformat dates and times
@@ -44,20 +44,21 @@ def notify_crime(crime, main_config):
 
     if main_config.getboolean("TELEGRAM", "ENABLE"):
         try:
-            telegram_toolkit.send_photo(main_config.get("TELEGRAM", "BOT_TOKEN"),
-                                        main_config.get("TELEGRAM", "ROOM_ID"),
-                                        photo_name, message)
+            with TelegramClient(main_config.get("TELEGRAM", "BOT_TOKEN")) as telegram:
+                telegram.send_photo(main_config.get("TELEGRAM", "ROOM_ID"), photo_name, caption=message)
             print("Telegram message sent.")
         except Exception as e:
             print(f"[Telegram] Not sent: {type(e).__name__}: {e}")
 
     if main_config.getboolean("TWITTER", "ENABLE"):
         try:
-            x_client = XED(main_config.get("TWITTER", "CONSUMER_KEY"), 
-                        main_config.get("TWITTER", "CONSUMER_SECRET"), 
-                        main_config.get("TWITTER", "ACCESS_TOKEN"), 
-                        main_config.get("TWITTER", "ACCESS_TOKEN_SECRET"))
-            x_client.post(message=message, media_list=[(photo_name, f"Map image over {crime['place']}")])
+            credentials = XCredentials(main_config.get("TWITTER", "CONSUMER_KEY"),
+                                       main_config.get("TWITTER", "CONSUMER_SECRET"),
+                                       main_config.get("TWITTER", "ACCESS_TOKEN"),
+                                       main_config.get("TWITTER", "ACCESS_TOKEN_SECRET"))
+            with XClient(credentials) as x:
+                post_id = x.post(message, images=[(photo_name, f"Map image over {crime['place']}")])
+            print("Posted to X:", post_id)
         except Exception as e:
             print(f"[X] Not posted: {type(e).__name__}: {e}")
 
