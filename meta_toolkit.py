@@ -9,6 +9,8 @@ GRAPH_URL = "https://graph.facebook.com"
 MAX_ATTEMPTS = 5
 REQUEST_TIMEOUT = 30
 RETRY_DELAY = 5
+CONTAINER_POLL_INTERVAL = 3
+CONTAINER_TIMEOUT = 90
 
 
 class MetaError(Exception):
@@ -46,6 +48,24 @@ def _request_json(method, url, data=None, params=None, image_path=None):
         time.sleep(RETRY_DELAY)
 
 
+def _wait_for_container(container_id, access_token):
+    """Instagram processes the image asynchronously; publishing before it is FINISHED
+    fails with "Media ID is not available"."""
+    deadline = time.monotonic() + CONTAINER_TIMEOUT
+    while True:
+        status = _request_json(
+            "GET", f"{GRAPH_URL}/{container_id}",
+            params={"fields": "status_code", "access_token": access_token},
+        ).get("status_code")
+        if status == "FINISHED":
+            return
+        if status in ("ERROR", "EXPIRED"):
+            raise MetaError(f"Instagram container {container_id} status {status}")
+        if time.monotonic() > deadline:
+            raise MetaError(f"Instagram container {container_id} not ready after {CONTAINER_TIMEOUT}s (status {status})")
+        time.sleep(CONTAINER_POLL_INTERVAL)
+
+
 def post_to_meta_both(fb_page_id, ig_user_id, file_path, message, access_token):
     """Upload the photo to Facebook, then publish the same image on Instagram."""
     fb_photo = _request_json(
@@ -64,6 +84,7 @@ def post_to_meta_both(fb_page_id, ig_user_id, file_path, message, access_token):
         data={"caption": message, "image_url": details["images"][0]["source"],
               "access_token": access_token},
     )
+    _wait_for_container(container["id"], access_token)
     published = _request_json(
         "POST", f"{GRAPH_URL}/{ig_user_id}/media_publish",
         data={"creation_id": container["id"], "access_token": access_token},
