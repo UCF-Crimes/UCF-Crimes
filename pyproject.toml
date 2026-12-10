@@ -1,0 +1,26 @@
+[project]
+name = "ucf-crimes"
+version = "0.1.0"
+description = "UCF Crimes bots: UCFPD daily crime log loader, Discord bot and social posting"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "beautifulsoup4>=4.15",
+    "discord.py>=2.7",
+    "editdistance>=0.8",
+    "folium>=1.0",
+    "lxml>=6.2",
+    "pandas>=3.1",
+    "pillow>=13.0",
+    "psycopg[binary]>=3.3",
+    "py-staticmaps[cairo]>=0.5",
+    "pypdf>=7.3",
+    "python-telegram-bot>=22.8,<23",
+    "requests>=2.34",
+    "sqlalchemy>=2.1",
+    "tweepy>=4.17",
+    "xmltodict>=1.1",
+]
+
+[tool.uv]
+package = false
