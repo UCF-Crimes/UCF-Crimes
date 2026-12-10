@@ -5,7 +5,10 @@ import time
 
 import requests
 
-GRAPH_URL = "https://graph.facebook.com"
+# Pin the version: unversioned calls use the app's default (v21.0 for CrimeBot),
+# which Meta retires on 2027-01-21.
+GRAPH_API_VERSION = "v27.0"
+GRAPH_URL = f"https://graph.facebook.com/{GRAPH_API_VERSION}"
 MAX_ATTEMPTS = 5
 REQUEST_TIMEOUT = 30
 RETRY_DELAY = 5
