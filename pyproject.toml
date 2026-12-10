@@ -8,16 +8,15 @@ dependencies = [
     "beautifulsoup4>=4.15",
     "discord.py>=2.7",
     "editdistance>=0.8",
-    "folium>=1.0",
     "lxml>=6.2",
+    # heatmap.py draws the heat layer with numpy (also installed by pandas).
+    "numpy>=2.5",
     "pandas>=3.1",
     "pillow>=13.0",
     "psycopg[binary]>=3.3",
     "py-staticmaps[cairo]>=0.5",
     "pypdf>=7.3",
     "requests>=2.34",
-    # folium renders map PNGs (Map._to_png) by screenshotting them in headless Firefox through selenium.
-    "selenium>=4.54",
     "sqlalchemy>=2.1",
     "xmltodict>=1.1",
 ]

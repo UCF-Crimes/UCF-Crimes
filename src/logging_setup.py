@@ -26,7 +26,7 @@ _PRIORITIES = {
 }
 
 # Libraries that log every request at INFO or DEBUG.
-_QUIET_LOGGERS = ("urllib3", "selenium", "PIL", "asyncio")
+_QUIET_LOGGERS = ("urllib3", "PIL", "asyncio")
 
 
 class JournalFormatter(logging.Formatter):
