@@ -1,32 +1,38 @@
-# UCF Crimes
+# UCF Crimes (archived monolith)
 
-UCF Crimes gathers data from the UCFPD daily crime log and posts information to Instagram, Discord, and X (Twitter). The UCF Crimes Discord has ability to query over dates, locations, report titles or status. Incidents are made public according to the Clery Act, a federal law that requires all U.S. colleges and universities (including foreign campuses of U.S. institutions), both public and private, participating in federal student aid programs to maintain and disclose certain crime statistics and campus security/fire information. All information republished by UCF Crimes is gathered directly from the UCFPD daily crime log, and no erronous or false information is injected into the posts.
+> **This repository is archived.** It was the original all-in-one UCF Crimes codebase. UCF Crimes has since been split into separate repositories, and nothing runs from this one any more. It stays here, read-only, for its history.
 
-## Running it
+## Where everything went
 
-Code lives in `src/`. Run everything from the repo root, where `config.ini` (copy `config_template.ini`), `logs/` and `backups/` live:
+| What this repo did | Now lives in |
+|---|---|
+| Downloading and parsing the UCFPD daily crime log (`loadcrimes.py`, `crime_log.py`) | [ucfcrimes_db](https://github.com/UCF-Crimes/ucfcrimes_db) |
+| Posting cases to Facebook, Instagram, X and Telegram (`notify_case.py`) | [ucfcrimes_social](https://github.com/UCF-Crimes/ucfcrimes_social) |
+| The Discord bot: commands, daily UCF post, Orlando PD / OCSO heatmaps (`main.py`) | [ucfcrimes_discord](https://github.com/UCF-Crimes/ucfcrimes_discord) |
+| Importing Orlando PD and Orange County Sheriff active calls (`orlando_orange.py`) | [regional-importer](https://github.com/UCF-Crimes/regional-importer) |
+| Turning addresses into map coordinates (Google and Nominatim) | [central-florida-geocoder](https://github.com/UCF-Crimes/central-florida-geocoder), from county GIS, OpenStreetMap and TIGER data, with no Google |
 
-```
-uv sync                         # install the locked dependencies into .venv
-uv run src/main.py              # Discord bot
-uv run src/orlando_orange.py    # Orlando PD / OCSO refresher
-uv run src/loadcrimes.py        # nightly: load the UCFPD daily crime log
-uv run src/notify_case.py       # nightly: post yesterday's cases to Facebook/Instagram/Telegram
-```
+How the pieces fit together, the shared database, and the record of the split are in the
+**[architecture](https://github.com/UCF-Crimes/architecture)** repository. Start there.
 
-If `loadcrimes.py` can't read the crime log (e.g. UCFPD changes the PDF's table header), `uv run src/loadcrimes_legacy.py` loads it with the original token-based parser instead. That parser has known faults (it splits `INACTIVE` into campus `... IN` / disposition `ACTIVE`, and drops campuses other than Main, UCF and Rosen), so use it only until `src/crime_log.py` is fixed.
+## What changed in the split
 
-Dependencies are declared in `pyproject.toml` and pinned in `uv.lock` ([uv](https://docs.astral.sh/uv/)). `uv add <package>` adds one; Dependabot keeps the lock updated.
+- **One job per repository**, each with its own dependencies, tests and lock file.
+- **Raw data stays raw.** Importers store each record exactly as published. Coordinates and place names are worked out separately by the geocoder, and readers use database views that join the two.
+- **No Google.** Locations come from public map data; the coordinates this repo stored from Google are archived in the database.
+- **Lookups in the database.** Place names, emojis and title-casing exceptions are tables, edited without a code change, instead of JSON files copied between repos.
 
-Logging: every script logs to stderr through `src/logging_setup.py`, at INFO by default; set `LOG_LEVEL=DEBUG` for raw feed rows and captions. Run by hand, lines are timestamped. Under systemd, each line carries its syslog priority, so `journalctl -u <unit> -p warning` shows only problems. `notify_case.py` exits with status 1 when any case failed to post anywhere.
+## History
 
-Tests: `uv run pytest`. On a server, `uv sync --frozen --no-dev` installs without the test tools.
+UCF Crimes gathers data from the UCFPD daily crime log and posts it to Discord, Instagram, Facebook, X and Telegram. Incidents are public under the Clery Act, which requires U.S. colleges and universities that take part in federal student aid programs to keep and disclose campus crime statistics and security information. Everything UCF Crimes republishes comes directly from the UCFPD daily crime log.
+
+The code in `src/` is the last version that ran before the split. Its README is in the git history.
 
 ## Notes
 
-- UCF Crimes is not affiliated with UCFPD
-- UCF Crimes is not created with malicioius intent
-- UCF Crimes does not encourage malicious behavior of any kind
+- UCF Crimes is not affiliated with UCFPD.
+- UCF Crimes is not created with malicious intent.
+- UCF Crimes does not encourage malicious behavior of any kind.
 
 ## Connect
 
