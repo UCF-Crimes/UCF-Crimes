@@ -1,11 +1,11 @@
 from configparser import ConfigParser
-from meta_toolkit import post_to_meta_both, MetaError
+from clients.meta import MetaClient
 from datetime import date, datetime, timedelta
-import telegram_toolkit
+from clients.telegram import TelegramClient
 import utils
 from image import generate_image
 import pandas as pd
-from xed import XED
+from clients.x import XClient, XCredentials
 
 def notify_crime(crime, main_config):
     # Reformat dates and times
@@ -34,30 +34,32 @@ def notify_crime(crime, main_config):
     generate_image(crime)
     # Post to socials
     photo_name = "caseout.png"
-    if main_config.getboolean("META", "ENABLE"):
+    if main_config.getboolean("META", "ENABLE", fallback=False):
         try:
-            post_to_meta_both(main_config.get("META", "FB_PAGE_ID"),
-                              main_config.get("META", "IG_USER_ID"), photo_name,
-                              message, main_config.get("META", "ACCESS_TOKEN"))
-        except MetaError as e:
+            with MetaClient(main_config.get("META", "ACCESS_TOKEN")) as meta:
+                post = meta.publish_photo(main_config.get("META", "FB_PAGE_ID"),
+                                          main_config.get("META", "IG_USER_ID"), photo_name, message)
+            print("Posted to Facebook:", post.facebook_photo_id, "and Instagram:", post.instagram_media_id)
+        except Exception as e:
             print(f"[Meta] Not posted: {e}")
 
-    if main_config.getboolean("TELEGRAM", "ENABLE"):
+    if main_config.getboolean("TELEGRAM", "ENABLE", fallback=False):
         try:
-            telegram_toolkit.send_photo(main_config.get("TELEGRAM", "BOT_TOKEN"),
-                                        main_config.get("TELEGRAM", "ROOM_ID"),
-                                        photo_name, message)
+            with TelegramClient(main_config.get("TELEGRAM", "BOT_TOKEN")) as telegram:
+                telegram.send_photo(main_config.get("TELEGRAM", "ROOM_ID"), photo_name, caption=message)
             print("Telegram message sent.")
         except Exception as e:
             print(f"[Telegram] Not sent: {type(e).__name__}: {e}")
 
-    if main_config.getboolean("TWITTER", "ENABLE"):
+    if main_config.getboolean("X", "ENABLE", fallback=False):
         try:
-            x_client = XED(main_config.get("TWITTER", "CONSUMER_KEY"), 
-                        main_config.get("TWITTER", "CONSUMER_SECRET"), 
-                        main_config.get("TWITTER", "ACCESS_TOKEN"), 
-                        main_config.get("TWITTER", "ACCESS_TOKEN_SECRET"))
-            x_client.post(message=message, media_list=[(photo_name, f"Map image over {crime['place']}")])
+            credentials = XCredentials(main_config.get("X", "CONSUMER_KEY"),
+                                       main_config.get("X", "CONSUMER_SECRET"),
+                                       main_config.get("X", "ACCESS_TOKEN"),
+                                       main_config.get("X", "ACCESS_TOKEN_SECRET"))
+            with XClient(credentials) as x:
+                post_id = x.post(message, images=[(photo_name, f"Map image over {crime['place']}")])
+            print("Posted to X:", post_id)
         except Exception as e:
             print(f"[X] Not posted: {type(e).__name__}: {e}")
 
