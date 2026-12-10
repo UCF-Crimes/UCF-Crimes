@@ -91,29 +91,6 @@ def is_valid_date(date_string: str) -> bool:
             pass
     return False
 
-def is_valid_time_label(time_str: str) -> bool:
-    '''
-    Returns if time string token passed is valid.
-    '''
-    try:
-        datetime.strptime(time_str, '%H:%M')
-        return True
-    except ValueError:
-        return False
-
-def is_valid_case_id(case_id_str: str) -> bool:
-    '''
-    Checks if input string is or is not a case id.
-    Used in tokenizer to make sure that delimiter is indeed the disposition and not word in crime title.
-    '''
-    # CSA case numbers are not zero-padded (2025-CSA1, 2026-CSA220), so accept any digit count.
-    id_patterns = [r'^\d{4}-\d{4}$', r'^\d{4}-[A-Za-z]{3}\d+$']
-    for pattern in id_patterns:
-        if re.match(pattern, case_id_str):
-            return True
-        
-    return False
-
 def titlize(title: str) -> str:
     '''
     Returns title function applied to string with exceptions found in title_exceptions.json
