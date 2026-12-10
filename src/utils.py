@@ -22,12 +22,12 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.engine.base import Engine
 from configparser import ConfigParser
 
-# Data files (emojis.json, locations.json, title_exceptions.json) live next to the code.
-SRC_DIR = os.path.dirname(os.path.abspath(__file__))
+# Lookup tables shipped with the code (emojis.json, locations.json, title_exceptions.json).
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 
 
 def data_path(name):
-    return os.path.join(SRC_DIR, name)
+    return os.path.join(DATA_DIR, name)
 
 async def bot_help(interaction: discord.Interaction):
     '''
