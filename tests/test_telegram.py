@@ -1,8 +1,8 @@
 import pytest
 import requests
 
-import telegram_client
-from telegram_client import TelegramClient, TelegramError
+from clients import telegram as telegram_client
+from clients.telegram import TelegramClient, TelegramError
 
 TOKEN = "123456:SECRET-TOKEN"
 

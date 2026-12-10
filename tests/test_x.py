@@ -3,8 +3,8 @@ import json
 import pytest
 import requests
 
-import x_client
-from x_client import XClient, XCredentials, XError, oauth1_header
+from clients import x as x_client
+from clients.x import XClient, XCredentials, XError, oauth1_header
 
 # Worked example from X's "Creating a signature" documentation.
 DOC_CREDENTIALS = XCredentials(

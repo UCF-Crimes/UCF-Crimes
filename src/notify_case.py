@@ -1,11 +1,11 @@
 from configparser import ConfigParser
-from meta_toolkit import post_to_meta_both, MetaError
+from clients.meta import post_to_meta_both, MetaError
 from datetime import date, datetime, timedelta
-from telegram_client import TelegramClient
+from clients.telegram import TelegramClient
 import utils
 from image import generate_image
 import pandas as pd
-from x_client import XClient, XCredentials
+from clients.x import XClient, XCredentials
 
 def notify_crime(crime, main_config):
     # Reformat dates and times
