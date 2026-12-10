@@ -28,7 +28,7 @@ def load_orlando_active(engine: Engine) -> None:
     
     connection = engine.connect()
 
-    active_req = requests.get('https://www1.cityoforlando.net/opd/activecalls/activecadpolice.xml')
+    active_req = requests.get('https://www1.cityoforlando.net/opd/activecalls/activecadpolice.xml', timeout=30)
     soup = BeautifulSoup(active_req.content, "lxml-xml")
     active_dict = xmltodict.parse(str(soup))
         

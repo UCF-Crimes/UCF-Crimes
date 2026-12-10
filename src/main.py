@@ -5,6 +5,7 @@ Written by Ethan Frakes
 
 '''
 
+import traceback
 import discord
 from discord.ext import commands, tasks
 from datetime import date, datetime, timedelta
@@ -43,15 +44,25 @@ async def time_checker():
     ucf_hour = main_config.getint("DISCORD", "UCF_HOUR")
     ucf_minute = main_config.getint("DISCORD", "UCF_MINUTE")
 
+    # An exception escaping a tasks.loop stops the loop for good, so each scheduled post
+    # catches its own failure and the others (and later runs) still happen.
     if t.minute == orlando_minute:
         date_hour = (datetime.now() - timedelta(hours=1)).strftime("%-m/%d/%Y %H")
-        await send_hourly(None, date_hour, client, main_config, "orlando", 12)
-        await send_hourly(None, date_hour, client, main_config, "orange", 11)
+        for policedpt, zoom in (("orlando", 12), ("orange", 11)):
+            try:
+                await send_hourly(None, date_hour, client, main_config, policedpt, zoom)
+            except Exception:
+                print(f"Hourly {policedpt} report failed:")
+                traceback.print_exc()
 
     if t.hour == ucf_hour and t.minute == ucf_minute:
         today = date.today()
         yesterday = (today - timedelta(days=1)).strftime("%m/%d/%y")
-        await crime_send(None, client, yesterday, bot_channel_id, main_config)
+        try:
+            await crime_send(None, client, yesterday, bot_channel_id, main_config)
+        except Exception:
+            print("Daily UCF report failed:")
+            traceback.print_exc()
 
 @client.tree.command(name='ping', description="Ping the bot! (Just to test)")
 async def ping(interaction: discord.Interaction):
