@@ -6,6 +6,7 @@ Written by Ethan Frakes and Maverick Reynolds
 '''
 
 import discord
+import os
 import json
 import re
 import pandas as pd
@@ -20,6 +21,13 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.engine.base import Engine
 from configparser import ConfigParser
+
+# Lookup tables shipped with the code (emojis.json, locations.json, title_exceptions.json).
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+
+
+def data_path(name):
+    return os.path.join(DATA_DIR, name)
 
 async def bot_help(interaction: discord.Interaction):
     '''
@@ -107,7 +115,7 @@ def titlize(title: str) -> str:
     '''
     Returns title function applied to string with exceptions found in title_exceptions.json
     '''
-    with open('title_exceptions.json') as f:
+    with open(data_path('title_exceptions.json')) as f:
         exceptions: dict = json.load(f)
 
     new_title = ''
@@ -124,7 +132,7 @@ def get_emojis(title: str) -> str:
     '''
     Because emojis are fun
     '''
-    with open('emojis.json', 'r', encoding="utf-8") as f:
+    with open(data_path('emojis.json'), 'r', encoding="utf-8") as f:
         emojis: dict = json.load(f)
 
     emojis_suffix = ''
@@ -572,7 +580,7 @@ def address_to_place(address: str,
     txt_tokens = address.split()
 
     # Start by looking through the address
-    with open('locations.json') as f:
+    with open(data_path('locations.json')) as f:
         locations: dict[str] = json.load(f)
 
     # Do this with every key

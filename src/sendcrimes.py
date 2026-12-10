@@ -82,7 +82,7 @@ async def crime_send_sql(interaction: Optional[discord.Interaction],
                         engine: Engine,
                         ) -> None:
     
-    with open('locations.json', 'r') as f:
+    with open(utils.data_path('locations.json'), 'r') as f:
         locations = json.load(f)
 
     command_arg = command_arg.upper()
@@ -162,7 +162,7 @@ async def list_locations(interaction: discord.Interaction, client: commands.Bot,
     if not await is_channel(interaction, client, channel_id):
         return
     
-    with open('locations.json', 'r') as f:
+    with open(utils.data_path('locations.json'), 'r') as f:
         locations = json.load(f)
 
     fieldCount = 0
