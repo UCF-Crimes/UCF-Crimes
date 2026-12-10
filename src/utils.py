@@ -6,6 +6,7 @@ Written by Ethan Frakes and Maverick Reynolds
 '''
 
 import discord
+import logging
 import os
 import json
 import re
@@ -21,6 +22,8 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.engine.base import Engine
 from configparser import ConfigParser
+
+logger = logging.getLogger(__name__)
 
 # Lookup tables shipped with the code (emojis.json, locations.json, title_exceptions.json).
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
@@ -309,7 +312,7 @@ def _cache_read(engine: Engine, queries: list[str]) -> dict:
             """), {"queries": list(queries), "retry_days": GEOCODE_MISS_RETRY_DAYS}).all()
         return {row.query: (row.lat, row.lng) for row in rows}
     except SQLAlchemyError as e:
-        print(f"Geocode cache read failed: {type(e).__name__}: {e}")
+        logger.warning("Geocode cache read failed: %s: %s", type(e).__name__, e)
         return {}
 
 def _cache_write(engine: Engine, query: str, lat, lng) -> None:
@@ -321,7 +324,7 @@ def _cache_write(engine: Engine, query: str, lat, lng) -> None:
             """), {"query": query, "lat": lat, "lng": lng})
             connection.commit()
     except SQLAlchemyError as e:
-        print(f"Geocode cache write failed: {type(e).__name__}: {e}")
+        logger.warning("Geocode cache write failed: %s: %s", type(e).__name__, e)
 
 def _throttled_osm_geocoder(query: str, OSM_USER_AGENT: str, OSM_REFERER: str):
     '''
@@ -341,8 +344,8 @@ def _throttled_osm_geocoder(query: str, OSM_USER_AGENT: str, OSM_REFERER: str):
         except requests.HTTPError as e:
             if e.response is not None and e.response.status_code in _NOMINATIM_LIMITED:
                 _nominatim_blocked_until = time.monotonic() + NOMINATIM_BACKOFF
-                print(f"Nominatim rate limited us (HTTP {e.response.status_code}); "
-                      f"using cached geocodes only for {NOMINATIM_BACKOFF // 60} minutes.")
+                logger.warning("Nominatim rate limited us (HTTP %d); using cached geocodes only for %d minutes",
+                               e.response.status_code, NOMINATIM_BACKOFF // 60)
             raise
         finally:
             _nominatim_last = time.monotonic()
@@ -366,7 +369,7 @@ def geocode_cached(engine: Engine, queries: list[str], OSM_USER_AGENT: str, OSM_
             try:
                 lat, lng = _throttled_osm_geocoder(query, OSM_USER_AGENT, OSM_REFERER)
             except Exception as e:
-                print(f"Geocoding failed for {query!r}: {type(e).__name__}: {e}")
+                logger.warning("Geocoding failed for %r: %s: %s", query, type(e).__name__, e)
                 continue
             _cache_write(engine, query, lat, lng)
             cached[query] = (lat, lng)
@@ -397,7 +400,7 @@ def prewarm_call_geocodes(engine: Engine, OSM_USER_AGENT: str, OSM_REFERER: str,
 
         for location in locations:
             if time.monotonic() > deadline:
-                print(f"Geocode prewarm hit its {time_budget:.0f}s budget; continuing next run.")
+                logger.info("Geocode prewarm hit its %.0fs budget; continuing next run", time_budget)
                 return
             queries = format_call_location(location, policedpt)
             if queries:
@@ -405,7 +408,7 @@ def prewarm_call_geocodes(engine: Engine, OSM_USER_AGENT: str, OSM_REFERER: str,
                 lat, _ = geocode_cached(engine, queries, OSM_USER_AGENT, OSM_REFERER)
                 located += lat is not None
 
-    print(f"Geocode prewarm: {located}/{looked_up} recent call locations located.")
+    logger.info("Geocode prewarm: located %d of %d recent call locations", located, looked_up)
 
 def google_geocoder(address: str, google_maps_api_key: str) -> tuple[float, float] | tuple[None, None]:
     '''
@@ -449,23 +452,23 @@ def google_geocoder(address: str, google_maps_api_key: str) -> tuple[float, floa
         try:
             result = requests.get(endpoint, params=params, timeout=30)
             if result.status_code >= 500 and retry_in:
-                print(f"Geocoding for {address!r} got HTTP {result.status_code}; retrying in {retry_in}s.")
+                logger.warning("Geocoding %r got HTTP %d; retrying in %ds", address, result.status_code, retry_in)
                 time.sleep(retry_in)
                 continue
             if result.status_code not in range(200, 299):
-                print(f"Geocoding failed for {address!r}: HTTP {result.status_code}")
+                logger.warning("Geocoding failed for %r: HTTP %d", address, result.status_code)
                 return None, None
 
             data = result.json()
             if not isinstance(data, dict):
                 raise ValueError("Expected a JSON object")
             if data.get('status') == 'UNKNOWN_ERROR' and retry_in:
-                print(f"Geocoding for {address!r} got UNKNOWN_ERROR; retrying in {retry_in}s.")
+                logger.warning("Geocoding %r got UNKNOWN_ERROR; retrying in %ds", address, retry_in)
                 time.sleep(retry_in)
                 continue
             if data.get('status') != 'OK':
-                print(f"Geocoding failed for {address!r}: "
-                      f"{data.get('status')} - {data.get('error_message', 'No error message provided')}")
+                logger.warning("Geocoding failed for %r: %s - %s", address, data.get('status'),
+                               data.get('error_message', 'no error message'))
                 return None, None
 
             location = data['results'][0]['geometry']['location']
@@ -473,14 +476,14 @@ def google_geocoder(address: str, google_maps_api_key: str) -> tuple[float, floa
         except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as error:
             # Request exception messages can include the URL and API key, so only the type is logged.
             if retry_in:
-                print(f"Geocoding request for {address!r} hit {type(error).__name__}; retrying in {retry_in}s.")
+                logger.warning("Geocoding request for %r hit %s; retrying in %ds", address, type(error).__name__, retry_in)
                 time.sleep(retry_in)
                 continue
-            print(f"Geocoding request failed for {address!r} after {attempts} attempts: {type(error).__name__}")
+            logger.warning("Geocoding request failed for %r after %d attempts: %s", address, attempts, type(error).__name__)
         except requests.exceptions.RequestException as error:
-            print(f"Geocoding request failed for {address!r}: {type(error).__name__}")
+            logger.warning("Geocoding request failed for %r: %s", address, type(error).__name__)
         except (IndexError, KeyError, TypeError, ValueError) as error:
-            print(f"Invalid geocoding response for {address!r}: {error}")
+            logger.warning("Invalid geocoding response for %r: %s", address, error)
         break
 
     return None, None
@@ -514,10 +517,10 @@ def get_place_name(lat: float, lng: float, GMAPS_API_KEY: str, radius: int=100) 
         json_r = r.json()
     except (requests.exceptions.RequestException, ValueError) as error:
         # Request exception messages can include the URL and API key.
-        print(f"Places lookup failed at {lat},{lng}: {type(error).__name__}")
+        logger.warning("Places lookup failed at %s,%s: %s", lat, lng, type(error).__name__)
         return None
     if json_r.get('status') not in ('OK', 'ZERO_RESULTS'):
-        print(f"Places lookup failed at {lat},{lng}: {json_r.get('status')}")
+        logger.warning("Places lookup failed at %s,%s: %s", lat, lng, json_r.get('status'))
         return None
 
     places_dict = {}
@@ -528,7 +531,6 @@ def get_place_name(lat: float, lng: float, GMAPS_API_KEY: str, radius: int=100) 
             lon_place = result["geometry"]["location"]["lng"]
 
             distance = haversine_form(lat, lng, lat_place, lon_place)
-            # print(f"Distance for {result['name']} = {distance}")
 
             places_dict[distance] = result['name']
 
@@ -545,7 +547,7 @@ def change_all_addresses(GMAPS_API_KEY: str) -> None:
             lat, lng = osm_geocoder(row["address"], GMAPS_API_KEY)
             if place_name := get_place_name(lat, lng, GMAPS_API_KEY):
                 crimes.at[idx, "place"] = f"near {place_name}"
-                print(place_name)
+                logger.info("%s is now near %s", row["address"], place_name)
 
     crimes.to_csv('crimes.csv')
 
@@ -606,7 +608,7 @@ def address_to_place(address: str,
             return locations[key]
     
     if lat is not None and lng is not None and (place_name := get_place_name(lat, lng, GMAPS_API_KEY)):
-            print(place_name)
+            logger.debug("%s resolved to near %s", address, place_name)
             return f"near {place_name}"
     
     return titlize(address)

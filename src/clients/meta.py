@@ -9,11 +9,14 @@ Instagram fetches it from the Facebook CDN URL.
 
 from __future__ import annotations
 
+import logging
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
 import requests
+
+logger = logging.getLogger(__name__)
 
 GRAPH_URL = "https://graph.facebook.com"
 # Pinned: unversioned calls get the app's default version, which Meta retires on its own schedule.
@@ -132,6 +135,7 @@ class MetaClient:
             status = self._request("GET", f"/{container_id}", params={"fields": "status_code"}).get("status_code")
             if status == "FINISHED":
                 return
+            logger.debug("Instagram container %s status %s", container_id, status)
             if status in ("ERROR", "EXPIRED"):
                 raise MetaError(f"Instagram container {container_id} status {status}")
             if time.monotonic() >= deadline:
@@ -156,6 +160,8 @@ class MetaClient:
                 response = self._session.request(method, url, headers=self._headers, timeout=self._timeout, **kwargs)
             except requests.RequestException as error:
                 if not last and method == "GET":
+                    logger.warning("%s %s: %s; retrying in %ds (attempt %d of %d)",
+                                   method, path, type(error).__name__, RETRY_DELAY, attempt, MAX_ATTEMPTS)
                     time.sleep(RETRY_DELAY)
                     continue
                 raise MetaError(f"{method} {path} failed: {type(error).__name__}") from None
@@ -165,6 +171,8 @@ class MetaClient:
 
             retryable = response.status_code == 429 or (method == "GET" and response.status_code >= 500)
             if not last and retryable:
+                logger.warning("%s %s: HTTP %d; retrying in %ds (attempt %d of %d)",
+                               method, path, response.status_code, RETRY_DELAY, attempt, MAX_ATTEMPTS)
                 time.sleep(RETRY_DELAY)
                 continue
             raise _error_from(method, path, response)

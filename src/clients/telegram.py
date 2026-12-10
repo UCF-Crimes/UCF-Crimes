@@ -8,10 +8,13 @@ Plain HTTPS calls with ``requests``; no bot framework or event loop.
 
 from __future__ import annotations
 
+import logging
 import time
 from pathlib import Path
 
 import requests
+
+logger = logging.getLogger(__name__)
 
 API_URL = "https://api.telegram.org"
 # (connect, read) seconds. The read timeout limits each wait for data, not the whole response.
@@ -129,6 +132,8 @@ class TelegramClient:
                 response = self._session.post(url, data=data, files=files, timeout=self._timeout)
             except requests.ConnectionError as error:
                 if not last:
+                    logger.warning("%s: %s; retrying in %ds (attempt %d of %d)",
+                                   method, type(error).__name__, RETRY_DELAY, attempt, MAX_ATTEMPTS)
                     time.sleep(RETRY_DELAY)
                     continue
                 raise TelegramError(f"{method} failed: {type(error).__name__}") from None
@@ -145,9 +150,12 @@ class TelegramClient:
             error_code = body.get("error_code", response.status_code)
             retry_after = (body.get("parameters") or {}).get("retry_after")
             if not last and error_code == 429 and retry_after is not None and retry_after <= MAX_RETRY_AFTER:
+                logger.warning("%s: rate limited; retrying in %ds (attempt %d of %d)", method, retry_after, attempt, MAX_ATTEMPTS)
                 time.sleep(retry_after)
                 continue
             if not last and response.status_code >= 500:
+                logger.warning("%s: HTTP %d; retrying in %ds (attempt %d of %d)",
+                               method, response.status_code, RETRY_DELAY, attempt, MAX_ATTEMPTS)
                 time.sleep(RETRY_DELAY)
                 continue
             description = body.get("description") or f"HTTP {response.status_code}"

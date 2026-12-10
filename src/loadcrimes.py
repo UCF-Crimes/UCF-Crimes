@@ -5,7 +5,10 @@ Written by Ethan Frakes
 
 '''
 
+import logging
+
 import utils
+from logging_setup import setup_logging
 from pypdf import PdfReader
 from pypdf._page import PageObject
 import pandas as pd
@@ -14,6 +17,9 @@ import re
 from datetime import datetime, date
 from configparser import ConfigParser
 from sqlalchemy import text
+
+logger = logging.getLogger("loadcrimes")
+
 
 class UCFCrimeLogLoader:
     def __init__(self, config: ConfigParser):
@@ -115,6 +121,7 @@ class UCFCrimeLogLoader:
         
         # The context manager rolls back and returns the connection to the pool even if an
         # exception (e.g. from geocoding or a failed statement) escapes the loop.
+        inserted = updated = 0
         with self.engine.connect() as connection:
             for crime in self.crimes_list:
                 if len(crime) == 8:
@@ -131,7 +138,7 @@ class UCFCrimeLogLoader:
                         end_dt = datetime.strptime(crime[columns['end_dt']], "%m/%d/%Y %H:%M").strftime("%Y-%m-%dT%H:%M:%SZ")
 
                     except ValueError:
-                        print(crime)
+                        logger.warning("Skipping %s: unparseable dates %s", case_id, crime[4:7])
                         continue
 
                     # If crime is not already in database (indicated by case ID), get_lat_lng_from_address() and address_to_place()
@@ -146,6 +153,8 @@ class UCFCrimeLogLoader:
                         query = f"INSERT INTO crimes (case_id, disposition, title, campus, address, place{lat_lng_header}, report_dt, start_dt, end_dt) " \
                                 f"VALUES ('{case_id}', '{crime[columns['disposition']]}', '{title}', '{crime[columns['campus']]}', '{address}', " \
                                 f"'{place}'{lat_lng_insert}, '{report_dt}', '{start_dt}', '{end_dt}')"
+                        inserted += 1
+                        logger.info("New case %s: %s at %s", case_id, crime[columns['title']], place.replace("''", "'"))
                     else:
                         # If geocoding failed when this crime was first inserted (e.g. a request timeout),
                         # its lat/lng are NULL. Try again so the row doesn't stay without a location.
@@ -154,17 +163,18 @@ class UCFCrimeLogLoader:
                         if existing is not None and (existing['lat'] is None or existing['lng'] is None):
                             lat, lng = utils.google_geocoder(f"{crime[columns['address']]}, ORLANDO, FL", self.GMAPS_API_KEY)
                             if lat and lng:
-                                print(f"Backfilled coordinates for {case_id}.")
+                                logger.info("Backfilled coordinates for %s", case_id)
                                 lat_lng_update = f", lat = {lat}, lng = {lng}"
 
                         query = f"UPDATE crimes SET report_dt = '{report_dt}', title = '{title}', " \
                                 f"start_dt = '{start_dt}', end_dt = '{end_dt}', address = '{address}', " \
                                 f"disposition = '{crime[columns['disposition']]}', campus = '{crime[columns['campus']]}'{lat_lng_update} WHERE case_id = '{case_id}'"
+                        updated += 1
 
                     connection.execute(text(query))
                     connection.commit()
 
-            print("Crime database updated.")
+            logger.info("Crime database updated: %d new, %d updated", inserted, updated)
 
     # Simple function to copy current database to pandas DataFrame, then insert that DataFrame to a
     # backup CSV file.
@@ -175,7 +185,7 @@ class UCFCrimeLogLoader:
         backup_csv_name = f"crimes-{today}.csv"
         
         crimes_df.to_csv(f"./backups/{backup_csv_name}")
-        print("Crime CSV backed up.")
+        logger.info("Backed up %d crimes to backups/%s", len(crimes_df), backup_csv_name)
 
     # Requests the url of the daily crime log, opens the file, calls PdfReader to read the pdf's
     # contents, calls the tokenizer and parser, then adds the parsed list to the database.
@@ -186,11 +196,14 @@ class UCFCrimeLogLoader:
         # Requests the url of the crime log from UCF PD's website and writes the pdf to the local
         # machine as 'AllDailyCrimeLog.pdf'. Then opens a PdfReader instance to read the pdf.
         rsp = requests.get(crime_url, timeout=30)
+        rsp.raise_for_status()
 
         with open(pdf_filename, 'wb') as f:
             f.write(rsp.content)
             
         reader = PdfReader(pdf_filename)
+
+        logger.info("Downloaded the daily crime log (%d pages)", len(reader.pages))
 
         # Each page in the pdf is tokenized and parsed.
         for i in range(len(reader.pages)):
@@ -199,16 +212,19 @@ class UCFCrimeLogLoader:
             for crime in crime_list:
                 self.crimes_list.append(crime)
 
-        # Just to test each list element to ensure it was properly parsed.
+        # Rows that don't split into the 8 columns are skipped by update_db().
         for crime in self.crimes_list:
-            if len(crime) == 8: print("CORRECT FORMAT")
-            print(crime, '\n')
+            if len(crime) == 8:
+                logger.debug("Parsed %s", crime)
+            else:
+                logger.warning("Ignoring a row that didn't parse into 8 columns: %s", crime)
 
         self.update_db()
         self.backup_crimes()
 
  
 if __name__ == "__main__":
+    setup_logging()
     config = ConfigParser()
     config.read('config.ini')
 

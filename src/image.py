@@ -5,6 +5,7 @@ Written by Jack Sweeney, Ethan Frakes
 
 '''
 
+import logging
 import utils
 import staticmaps
 from PIL import Image, ImageDraw
@@ -22,6 +23,8 @@ from sqlalchemy.engine.base import Engine
 # CARTO basemap key. Kept in config.ini so it stays out of source. Without it
 # CARTO still serves tiles, but stamped "API KEY REQUIRED", so warn rather than
 # fail silently. Also honours a CARTO_API_KEY environment variable.
+logger = logging.getLogger(__name__)
+
 _carto_config = ConfigParser()
 _carto_config.read(["config.ini", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config.ini")])
 
@@ -30,7 +33,7 @@ CARTO_API_KEY = (os.environ.get("CARTO_API_KEY", "").strip()
                  or _carto_config.get("CARTO", "CARTO_API_KEY", raw=True, fallback="").strip())
 
 if not CARTO_API_KEY:
-    print("WARNING: [CARTO] CARTO_API_KEY not found in config.ini - basemap tiles will be watermarked.")
+    logger.warning("No CARTO_API_KEY in config.ini [CARTO] or the environment; basemap tiles will be watermarked")
 
 CARTO_ATTRIBUTION = "Maps (C) CARTO (C) OpenStreetMap.org contributors"
 
@@ -145,7 +148,7 @@ async def generate_hourly_heatmap(calls: pd.DataFrame, channel: discord.TextChan
     if heat_map_data and not _fits_view(heat_map_data, HOURLY_MAP_CENTER, zoom):
         zoom -= 1
 
-    print(f"Hourly heatmap ({policedpt}): plotted {len(heat_map_data)}/{len(calls)} calls at zoom {zoom}.")
+    logger.info("Hourly %s heatmap: plotted %d of %d calls at zoom %d", policedpt, len(heat_map_data), len(calls), zoom)
     await asyncio.to_thread(_render_hourly_png, heat_map_data, zoom)
 
     await channel.send(file=discord.File("./hourly_map.png"))
@@ -179,7 +182,7 @@ async def generate_heatmap(interaction: discord.Interaction, command_arg: str, m
     img.save('heatmap.png')
 
     await interaction.followup.send(file=discord.File("./heatmap.png"))
-    print("Heatmap sent.")
+    logger.info("Sent %s campus heatmap", command_arg.title())
 
 async def generate_heatmap_csv(interaction: discord.Interaction, command_arg: str) -> None:
     await interaction.response.defer()
