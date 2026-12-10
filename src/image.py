@@ -5,6 +5,7 @@ Written by Jack Sweeney, Ethan Frakes
 
 '''
 
+import logging
 import utils
 import staticmaps
 from PIL import Image, ImageDraw
@@ -22,6 +23,8 @@ from sqlalchemy.engine.base import Engine
 # CARTO basemap key. Kept in config.ini so it stays out of source. Without it
 # CARTO still serves tiles, but stamped "API KEY REQUIRED", so warn rather than
 # fail silently. Also honours a CARTO_API_KEY environment variable.
+logger = logging.getLogger(__name__)
+
 _carto_config = ConfigParser()
 _carto_config.read(["config.ini", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config.ini")])
 
@@ -29,8 +32,15 @@ _carto_config.read(["config.ini", os.path.join(os.path.dirname(os.path.dirname(o
 CARTO_API_KEY = (os.environ.get("CARTO_API_KEY", "").strip()
                  or _carto_config.get("CARTO", "CARTO_API_KEY", raw=True, fallback="").strip())
 
-if not CARTO_API_KEY:
-    print("WARNING: [CARTO] CARTO_API_KEY not found in config.ini - basemap tiles will be watermarked.")
+_warned_missing_carto_key = False
+
+
+def _warn_if_no_carto_key() -> None:
+    """Warn once, on first render (at import time logging isn't configured yet)."""
+    global _warned_missing_carto_key
+    if not CARTO_API_KEY and not _warned_missing_carto_key:
+        _warned_missing_carto_key = True
+        logger.warning("No CARTO_API_KEY in config.ini [CARTO] or the environment; basemap tiles will be watermarked")
 
 CARTO_ATTRIBUTION = "Maps (C) CARTO (C) OpenStreetMap.org contributors"
 
@@ -48,6 +58,7 @@ CARTODB_VOYAGER_TILE_PROVIDER = staticmaps.TileProvider(
 )
 
 def generate_image(crime: pd.Series) -> None:
+    _warn_if_no_carto_key()
     context = staticmaps.Context()
     context.set_tile_provider(CARTODB_VOYAGER_TILE_PROVIDER)
 
@@ -81,6 +92,7 @@ def generate_image(crime: pd.Series) -> None:
     os.remove('case.png')
 
 def generate_image_all(crimes: pd.DataFrame) -> None:
+    _warn_if_no_carto_key()
     context = staticmaps.Context()
     context.set_tile_provider(CARTODB_VOYAGER_TILE_PROVIDER)
 
@@ -108,6 +120,7 @@ def _fits_view(points: list, center: tuple[float, float], zoom: int, margin: int
     return all(abs(x - cx) <= half_w and abs(y - cy) <= half_h for x, y in (to_px(lat, lng) for lat, lng, _ in points))
 
 def _render_hourly_png(heat_map_data: list, zoom: int) -> None:
+    _warn_if_no_carto_key()
     '''Build and screenshot the folium map. Blocking (headless browser), so run it in a thread.'''
     # folium's built-in "CartoDB Voyager" is the unkeyed endpoint, which comes back
     # watermarked, so use the keyed URL built above.
@@ -145,7 +158,7 @@ async def generate_hourly_heatmap(calls: pd.DataFrame, channel: discord.TextChan
     if heat_map_data and not _fits_view(heat_map_data, HOURLY_MAP_CENTER, zoom):
         zoom -= 1
 
-    print(f"Hourly heatmap ({policedpt}): plotted {len(heat_map_data)}/{len(calls)} calls at zoom {zoom}.")
+    logger.info("Hourly %s heatmap: plotted %d of %d calls at zoom %d", policedpt, len(heat_map_data), len(calls), zoom)
     await asyncio.to_thread(_render_hourly_png, heat_map_data, zoom)
 
     await channel.send(file=discord.File("./hourly_map.png"))
@@ -179,7 +192,7 @@ async def generate_heatmap(interaction: discord.Interaction, command_arg: str, m
     img.save('heatmap.png')
 
     await interaction.followup.send(file=discord.File("./heatmap.png"))
-    print("Heatmap sent.")
+    logger.info("Sent %s campus heatmap", command_arg.title())
 
 async def generate_heatmap_csv(interaction: discord.Interaction, command_arg: str) -> None:
     await interaction.response.defer()

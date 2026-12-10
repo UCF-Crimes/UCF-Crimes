@@ -6,6 +6,8 @@ and Maverick Reynolds
 
 '''
 
+import logging
+
 import utils
 import json
 import pandas as pd
@@ -18,6 +20,9 @@ from sqlalchemy.engine.base import Engine
 from sqlalchemy import text
 from discord import TextChannel
 from configparser import ConfigParser
+
+logger = logging.getLogger(__name__)
+
 
 async def is_channel(interaction: discord.Interaction, client: commands.Bot, channel_id: int) -> bool:
     '''
@@ -136,7 +141,7 @@ async def crime_send_sql(interaction: Optional[discord.Interaction],
         await channel.send(file=discord.File("./caseall.png"))
         await channel.send(f"{crimeCount} crime reports.")
 
-    print("Crimes retrieved.")
+    logger.info("Sent %d crime reports for %r", crimeCount, command_arg)
 
 async def crime_send(interaction: Optional[discord.Interaction], 
                     client: commands.Bot, 
@@ -244,9 +249,9 @@ async def send_hourly(interaction: discord.Interaction | None, date_hour: str, c
     page = 1
     channel = client.get_channel(channel_id)
     query = text(f"SELECT * FROM {policedpt}_crimes WHERE {key} LIKE :date_hour ORDER BY {key} ASC")
-    print(date_hour)
     calls = pd.read_sql_query(query, engine, params={"date_hour": f"{date_hour}%"})
-    print(calls)
+    logger.info("Hourly %s report for %s: %d calls", policedpt, date_hour, len(calls))
+    logger.debug("Hourly %s calls:\n%s", policedpt, calls)
 
     embed = discord.Embed(title=title, color=color)
     for _, call in calls.iterrows():

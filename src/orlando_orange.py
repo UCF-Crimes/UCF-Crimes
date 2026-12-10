@@ -9,8 +9,11 @@ Written by Ethan Frakes
 
 '''
 
+import logging
+
 import requests
 from bs4 import BeautifulSoup
+from logging_setup import setup_logging
 from utils import setup_db, prewarm_call_geocodes
 import xmltodict
 import pandas as pd
@@ -20,6 +23,9 @@ from datetime import datetime
 from configparser import ConfigParser
 from sqlalchemy import text
 from sqlalchemy.engine.base import Engine
+
+logger = logging.getLogger("orlando_orange")
+
 
 def load_orlando_active(engine: Engine) -> None:
     '''
@@ -34,7 +40,7 @@ def load_orlando_active(engine: Engine) -> None:
         
     for crime in active_dict["CALLS"]["CALL"]:
         try:
-            print(crime)
+            logger.debug("Orlando call %s", crime)
             query = f"""SELECT * FROM orlando_crimes WHERE incident = '{crime["@incident"]}'"""
             result = connection.execute(text(query))
 
@@ -50,13 +56,11 @@ def load_orlando_active(engine: Engine) -> None:
             connection.commit()
 
         except Exception as e:
-            print(f"Exception occurred: {type(e).__name__}: {str(e)}")
-            # traceback.print_exc()
+            logger.warning("Skipping Orlando call %s: %s: %s", crime.get("@incident"), type(e).__name__, e)
 
     query = f"SELECT count(*) AS exact_count FROM orlando_crimes"
     result = connection.execute(text(query)).fetchone()
-    print("Orlando crimes database updated.")
-    print(f"Current number of entries in database: {result[0]}")
+    logger.info("Orlando PD: %d active calls loaded, %d in table", len(active_dict["CALLS"]["CALL"]), result[0])
     connection.close()
 
 OCSO_CALLS_URL = "https://www.ocso.com/wp-admin/admin-ajax.php?action=get_active_calls"
@@ -85,7 +89,7 @@ def load_orange_active(engine: Engine) -> None:
     with engine.connect() as connection:
         for crime in calls:
             try:
-                print(crime)
+                logger.debug("OCSO call %s", crime)
                 dt = datetime.strptime(crime["ENTRYTIME"].strip(), "%m/%d/%y %I:%M %p")
                 # Incident numbers reset daily, so prefix with year + day-of-year (same key format
                 # as rows from the old CFS_FEED XML, e.g. 2026-027-0515).
@@ -122,11 +126,10 @@ def load_orange_active(engine: Engine) -> None:
             except Exception as e:
                 # Roll back so one bad row doesn't leave the transaction aborted for the rest.
                 connection.rollback()
-                print(f"Exception occurred: {type(e).__name__}: {str(e)}")
+                logger.warning("Skipping OCSO call %s: %s: %s", crime.get("@INCIDENT"), type(e).__name__, e)
 
         result = connection.execute(text("SELECT count(*) FROM orange_crimes")).fetchone()
-        print("Orange County crimes database updated.")
-        print(f"Current number of entries in database: {result[0]}")
+        logger.info("OCSO: %d active calls loaded, %d in table", len(calls), result[0])
 
 def load_orange_active_backup(engine: Engine) -> None:
     """
@@ -144,14 +147,13 @@ def load_orange_active_backup(engine: Engine) -> None:
             crime = feature.get('properties')
 
             if crime.get('source') == "OCSO":
-                print(crime)
+                logger.debug("ESMap OCSO call %s", crime)
                 dt = datetime.strptime(crime.get("time"), "%Y-%m-%d %H:%M:%S")
                 if 1 <= dt.hour <= 11 and (datetime.now().hour >= 13 or datetime.now().hour == 0):
                     dt = dt.replace(hour=dt.hour + 12)
                 elif dt.hour == 12 and datetime.now().hour in (0, 1):
                     dt = dt.replace(hour=0)
-                    
-                print(dt)
+
                 year_date = dt.strftime("%Y-%j")
                 entrytime = dt.strftime("%-m/%d/%Y %H:%M:%S")
                 source_id = str(crime.get("source_id", "")).strip()
@@ -212,13 +214,11 @@ def load_orange_active_backup(engine: Engine) -> None:
                 connection.commit()
 
         except Exception as e:
-            print(f"Exception occurred: {type(e).__name__}: {str(e)}")
-            # traceback.print_exc()
+            logger.warning("Skipping ESMap incident %s: %s: %s", (feature.get('properties') or {}).get('key'), type(e).__name__, e)
 
     query = f"SELECT count(*) AS exact_count FROM orange_crimes"
     result = connection.execute(text(query)).fetchone()
-    print("Orange County crimes database updated.")
-    print(f"Current number of entries in database: {result[0]}")
+    logger.info("OCSO (ESMap backup source): %d incidents read, %d in table", len(data.get('features', [])), result[0])
     connection.close()
 
 def backup_tables(engine: Engine) -> None:
@@ -234,9 +234,10 @@ def backup_tables(engine: Engine) -> None:
     orange_list = orange_list.reset_index(drop=True)
     orange_list.to_csv("./backups/orange_backup.csv", index=True)
 
-    print("OPD & OSCO tables backed up to CSV files.")
+    logger.info("Backed up %d Orlando PD and %d OCSO calls to backups/", len(orlando_list), len(orange_list))
 
 if __name__ == '__main__':
+    setup_logging()
     main_config = ConfigParser()
     main_config.read('config.ini')
     engine = setup_db(main_config)
@@ -246,7 +247,7 @@ if __name__ == '__main__':
     counter = 0
     last_backup_date = None
 
-    print("Starting OPD & OCSO time counter (every 10 mins)")
+    logger.info("Refreshing Orlando PD and OCSO active calls every 10 minutes")
     while True:
         if counter >= 600:
             counter = 0
@@ -256,17 +257,19 @@ if __name__ == '__main__':
                     load_orlando_active(engine)
                     load_orange_active(engine)
                     break
-                except Exception as e:
-                    print(f"Exception occurred: {type(e).__name__}: {str(e)}")
+                except Exception:
                     attempts += 1
+                    logger.warning("Regional call load failed (attempt %d of 5)", attempts, exc_info=True)
                     sleep(1)
+            else:
+                logger.error("Regional call load failed 5 times; trying again in 10 minutes")
 
             # Geocode new call locations now so the hourly heatmap finds them cached. Kept outside
             # the retry loop above so a geocoding problem never re-runs the loads.
             try:
                 prewarm_call_geocodes(engine, osm_user_agent, osm_referer)
-            except Exception as e:
-                print(f"Geocode prewarm failed: {type(e).__name__}: {str(e)}")
+            except Exception:
+                logger.exception("Geocode prewarm failed")
         
         counter += 1
 

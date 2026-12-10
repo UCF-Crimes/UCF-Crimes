@@ -16,6 +16,8 @@ uv run src/notify_case.py       # nightly: post yesterday's cases to Facebook/In
 
 Dependencies are declared in `pyproject.toml` and pinned in `uv.lock` ([uv](https://docs.astral.sh/uv/)). `uv add <package>` adds one; Dependabot keeps the lock updated.
 
+Logging: every script logs to stderr through `src/logging_setup.py`, at INFO by default; set `LOG_LEVEL=DEBUG` for raw feed rows and captions. Run by hand, lines are timestamped. Under systemd, each line carries its syslog priority, so `journalctl -u <unit> -p warning` shows only problems. `notify_case.py` exits with status 1 when any case failed to post anywhere.
+
 Tests: `uv run pytest`. On a server, `uv sync --frozen --no-dev` installs without the test tools.
 
 ## Notes

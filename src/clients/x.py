@@ -12,6 +12,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import logging
 import secrets
 import time
 from collections.abc import Iterable, Mapping, Sequence
@@ -20,6 +21,8 @@ from pathlib import Path
 from urllib.parse import parse_qsl, quote, urlsplit, urlunsplit
 
 import requests
+
+logger = logging.getLogger(__name__)
 
 API_URL = "https://api.x.com/2"
 # (connect, read) seconds. The read timeout limits each wait for data, not the whole response.
@@ -189,6 +192,8 @@ class XClient:
                 response = self._session.request(method, url, headers=headers, timeout=self._timeout, **kwargs)
             except requests.RequestException as error:
                 if attempt < attempts:
+                    logger.warning("%s %s: %s; retrying in %ds (attempt %d of %d)",
+                                   method, path, type(error).__name__, UPLOAD_RETRY_DELAY, attempt, attempts)
                     time.sleep(UPLOAD_RETRY_DELAY)
                     continue
                 raise XError(f"{method} {path} failed: {type(error).__name__}") from None
@@ -206,6 +211,8 @@ class XClient:
                 wait = UPLOAD_RETRY_DELAY
                 retryable = response.status_code >= 500
             if attempt < attempts and retryable:
+                logger.warning("%s %s: HTTP %d; retrying in %ds (attempt %d of %d)",
+                               method, path, response.status_code, wait, attempt, attempts)
                 time.sleep(wait)
                 continue
             raise XError(
