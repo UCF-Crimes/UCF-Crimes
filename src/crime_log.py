@@ -121,6 +121,9 @@ def _entry(row: _Row) -> CrimeLogEntry:
     occurred = OCCURRED.match(row.text("occurred"))
     if not reported or not occurred:
         raise ValueError(f"unreadable dates: reported {row.text('reported')!r}, occurred {row.text('occurred')!r}")
+    # The loader geocodes and names the place from the location, and can't do either without one.
+    if not row.text("address"):
+        raise ValueError("no location")
     return CrimeLogEntry(
         case_id=case_id,
         title=row.text("title"),

@@ -94,6 +94,16 @@ def test_unreadable_dates_skip_only_that_row(caplog):
     assert "2026-0001" in caplog.text
 
 
+def test_blank_location_skips_only_that_row(caplog):
+    page = HEADER + "\n".join([
+        row("2026-0003", "BATTERY", "MAIN CAMPUS", "OPEN", "10/01/26 01:00", "10/01/26 00:00  10/01/2026 00:00"),
+        row("2026-0004", "BATTERY", "MAIN CAMPUS", "OPEN", "10/01/26 01:00", "10/01/26 00:00  10/01/2026 00:00", "Z"),
+    ])
+    entries = parse_pages([page])
+    assert [e.case_id for e in entries] == ["2026-0004"]
+    assert "2026-0003" in caplog.text and "no location" in caplog.text
+
+
 def test_page_without_header_is_an_error():
     with pytest.raises(CrimeLogError):
         parse_pages(["some text that is not the crime log"])
