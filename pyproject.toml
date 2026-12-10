@@ -16,6 +16,8 @@ dependencies = [
     "py-staticmaps[cairo]>=0.5",
     "pypdf>=7.3",
     "requests>=2.34",
+    # folium renders map PNGs (Map._to_png) by screenshotting them in headless Firefox through selenium.
+    "selenium>=4.54",
     "sqlalchemy>=2.1",
     "xmltodict>=1.1",
 ]
