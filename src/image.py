@@ -32,8 +32,15 @@ _carto_config.read(["config.ini", os.path.join(os.path.dirname(os.path.dirname(o
 CARTO_API_KEY = (os.environ.get("CARTO_API_KEY", "").strip()
                  or _carto_config.get("CARTO", "CARTO_API_KEY", raw=True, fallback="").strip())
 
-if not CARTO_API_KEY:
-    logger.warning("No CARTO_API_KEY in config.ini [CARTO] or the environment; basemap tiles will be watermarked")
+_warned_missing_carto_key = False
+
+
+def _warn_if_no_carto_key() -> None:
+    """Warn once, on first render (at import time logging isn't configured yet)."""
+    global _warned_missing_carto_key
+    if not CARTO_API_KEY and not _warned_missing_carto_key:
+        _warned_missing_carto_key = True
+        logger.warning("No CARTO_API_KEY in config.ini [CARTO] or the environment; basemap tiles will be watermarked")
 
 CARTO_ATTRIBUTION = "Maps (C) CARTO (C) OpenStreetMap.org contributors"
 
@@ -51,6 +58,7 @@ CARTODB_VOYAGER_TILE_PROVIDER = staticmaps.TileProvider(
 )
 
 def generate_image(crime: pd.Series) -> None:
+    _warn_if_no_carto_key()
     context = staticmaps.Context()
     context.set_tile_provider(CARTODB_VOYAGER_TILE_PROVIDER)
 
@@ -84,6 +92,7 @@ def generate_image(crime: pd.Series) -> None:
     os.remove('case.png')
 
 def generate_image_all(crimes: pd.DataFrame) -> None:
+    _warn_if_no_carto_key()
     context = staticmaps.Context()
     context.set_tile_provider(CARTODB_VOYAGER_TILE_PROVIDER)
 
@@ -111,6 +120,7 @@ def _fits_view(points: list, center: tuple[float, float], zoom: int, margin: int
     return all(abs(x - cx) <= half_w and abs(y - cy) <= half_h for x, y in (to_px(lat, lng) for lat, lng, _ in points))
 
 def _render_hourly_png(heat_map_data: list, zoom: int) -> None:
+    _warn_if_no_carto_key()
     '''Build and screenshot the folium map. Blocking (headless browser), so run it in a thread.'''
     # folium's built-in "CartoDB Voyager" is the unkeyed endpoint, which comes back
     # watermarked, so use the keyed URL built above.

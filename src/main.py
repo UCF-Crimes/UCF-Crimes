@@ -39,7 +39,33 @@ async def on_ready():
     except Exception:
         logger.exception("Syncing slash commands failed")
 
-    time_checker.start()
+    # on_ready fires again after every reconnect; starting a running loop raises.
+    if not time_checker.is_running():
+        time_checker.start()
+
+
+@client.event
+async def on_app_command_completion(interaction: discord.Interaction, command):
+    logger.info("/%s run by %s in %s", command.qualified_name, interaction.user,
+                interaction.guild.name if interaction.guild else "DMs")
+
+
+@client.tree.error
+async def on_app_command_error(interaction: discord.Interaction, error: discord.app_commands.AppCommandError):
+    name = interaction.command.qualified_name if interaction.command else "unknown command"
+    if isinstance(error, discord.app_commands.CheckFailure):
+        logger.warning("/%s refused for %s: %s", name, interaction.user, error)
+        message = "You don't have permission to use this command."
+    else:
+        logger.error("/%s failed for %s", name, interaction.user, exc_info=getattr(error, "original", error))
+        message = "Something went wrong running that command."
+    try:
+        if interaction.response.is_done():
+            await interaction.followup.send(message, ephemeral=True)
+        else:
+            await interaction.response.send_message(message, ephemeral=True)
+    except discord.HTTPException:
+        logger.warning("Couldn't tell %s that /%s failed", interaction.user, name)
         
 @tasks.loop(seconds=60)
 async def time_checker():

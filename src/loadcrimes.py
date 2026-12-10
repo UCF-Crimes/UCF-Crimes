@@ -109,7 +109,9 @@ class UCFCrimeLogLoader:
                 del crime_list[i][REP_TIME_INDEX]
                 del crime_list[i][START_TIME_INDEX - 1]
                 del crime_list[i][END_TIME_INDEX - 2]
-            except IndexError: continue
+            except IndexError:
+                logger.warning("Couldn't parse crime log row: %s", crime_list[i])
+                continue
 
         return crime_list
 
