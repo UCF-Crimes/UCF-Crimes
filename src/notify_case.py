@@ -34,7 +34,7 @@ def notify_crime(crime, main_config):
     generate_image(crime)
     # Post to socials
     photo_name = "caseout.png"
-    if main_config.getboolean("META", "ENABLE"):
+    if main_config.getboolean("META", "ENABLE", fallback=False):
         try:
             with MetaClient(main_config.get("META", "ACCESS_TOKEN")) as meta:
                 post = meta.publish_photo(main_config.get("META", "FB_PAGE_ID"),
@@ -43,7 +43,7 @@ def notify_crime(crime, main_config):
         except Exception as e:
             print(f"[Meta] Not posted: {e}")
 
-    if main_config.getboolean("TELEGRAM", "ENABLE"):
+    if main_config.getboolean("TELEGRAM", "ENABLE", fallback=False):
         try:
             with TelegramClient(main_config.get("TELEGRAM", "BOT_TOKEN")) as telegram:
                 telegram.send_photo(main_config.get("TELEGRAM", "ROOM_ID"), photo_name, caption=message)
@@ -51,12 +51,12 @@ def notify_crime(crime, main_config):
         except Exception as e:
             print(f"[Telegram] Not sent: {type(e).__name__}: {e}")
 
-    if main_config.getboolean("TWITTER", "ENABLE"):
+    if main_config.getboolean("X", "ENABLE", fallback=False):
         try:
-            credentials = XCredentials(main_config.get("TWITTER", "CONSUMER_KEY"),
-                                       main_config.get("TWITTER", "CONSUMER_SECRET"),
-                                       main_config.get("TWITTER", "ACCESS_TOKEN"),
-                                       main_config.get("TWITTER", "ACCESS_TOKEN_SECRET"))
+            credentials = XCredentials(main_config.get("X", "CONSUMER_KEY"),
+                                       main_config.get("X", "CONSUMER_SECRET"),
+                                       main_config.get("X", "ACCESS_TOKEN"),
+                                       main_config.get("X", "ACCESS_TOKEN_SECRET"))
             with XClient(credentials) as x:
                 post_id = x.post(message, images=[(photo_name, f"Map image over {crime['place']}")])
             print("Posted to X:", post_id)
