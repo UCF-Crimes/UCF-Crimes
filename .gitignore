@@ -6,7 +6,7 @@ casez.png
 caseall.png
 openai_key.py
 test_cases.json
-/__pycache__
+__pycache__/
 geckodriver.log
 heatmap.png
 hourly_map.png

@@ -23,7 +23,7 @@ from sqlalchemy.engine.base import Engine
 # CARTO still serves tiles, but stamped "API KEY REQUIRED", so warn rather than
 # fail silently. Also honours a CARTO_API_KEY environment variable.
 _carto_config = ConfigParser()
-_carto_config.read(["config.ini", os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.ini")])
+_carto_config.read(["config.ini", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config.ini")])
 
 # raw=True so a '%' in the key isn't treated as configparser interpolation
 CARTO_API_KEY = (os.environ.get("CARTO_API_KEY", "").strip()
