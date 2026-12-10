@@ -1,5 +1,5 @@
 from configparser import ConfigParser
-from clients.meta import post_to_meta_both, MetaError
+from clients.meta import MetaClient
 from datetime import date, datetime, timedelta
 from clients.telegram import TelegramClient
 import utils
@@ -36,10 +36,11 @@ def notify_crime(crime, main_config):
     photo_name = "caseout.png"
     if main_config.getboolean("META", "ENABLE"):
         try:
-            post_to_meta_both(main_config.get("META", "FB_PAGE_ID"),
-                              main_config.get("META", "IG_USER_ID"), photo_name,
-                              message, main_config.get("META", "ACCESS_TOKEN"))
-        except MetaError as e:
+            with MetaClient(main_config.get("META", "ACCESS_TOKEN")) as meta:
+                post = meta.publish_photo(main_config.get("META", "FB_PAGE_ID"),
+                                          main_config.get("META", "IG_USER_ID"), photo_name, message)
+            print("Posted to Facebook:", post.facebook_photo_id, "and Instagram:", post.instagram_media_id)
+        except Exception as e:
             print(f"[Meta] Not posted: {e}")
 
     if main_config.getboolean("TELEGRAM", "ENABLE"):
